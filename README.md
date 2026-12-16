@@ -32,3 +32,15 @@ If you have the fine-tuned export elsewhere, pass `--model-dir PATH`. The direct
 Values come from the [saved evaluation](output/final_metrics.json). Model scores are softmax outputs. The labels are positive and negative, so neutral, mixed, sarcastic, and out-of-domain inputs can be ambiguous.
 
 ![Confusion matrix from the saved evaluation](output/confusion_matrix.png)
+
+## How a prediction is made
+
+```mermaid
+flowchart LR
+  A["Short English text"] --> B["Decode entities, expand emojis, remove URLs"]
+  B --> C["DeBERTa tokenizer"]
+  C --> D["Fine-tuned classifier"]
+  D --> E["Positive and negative scores"]
+```
+
+The demo illustrates how a support or feedback team could use a sentiment score to prioritize review. It shows the cleaned input beside the scores so the reader can see what reached the model.
