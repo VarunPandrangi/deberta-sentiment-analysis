@@ -72,11 +72,20 @@ def make_demo(tokenizer, model):
     css = Path(__file__).with_name("interface.css").read_text(encoding="utf-8")
     with gr.Blocks(title="DeBERTa Sentiment Analysis", css=css,
                    theme=gr.themes.Base(primary_hue="orange")) as demo:
-        gr.Markdown(
-            "# DeBERTa Sentiment Analysis\n"
-            "Compare how a fine-tuned model scores short English text.",
-            elem_id="sentiment-intro",
-        )
+        with gr.Row(elem_id="sentiment-masthead"):
+            gr.Markdown(
+                "# DeBERTa Sentiment Analysis\n"
+                "Compare how a fine-tuned model scores short English text.",
+                elem_id="sentiment-intro",
+            )
+            gr.HTML(
+                '<div class="token-stage" aria-hidden="true"><div class="token-rig">'
+                '<div class="token-layer token-input"><span></span><span></span><span></span></div>'
+                '<div class="token-layer token-hidden"><span></span><span></span><span></span></div>'
+                '<div class="token-layer token-output"><span></span><span></span><span></span></div>'
+                '</div></div>',
+                elem_id="token-viz",
+            )
         with gr.Row(equal_height=False):
             with gr.Column(elem_id="input-panel"):
                 input_text = gr.Textbox(label="Text to analyze", lines=5, max_length=2000,
