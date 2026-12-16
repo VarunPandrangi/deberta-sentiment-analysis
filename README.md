@@ -2,6 +2,8 @@
 
 A binary sentiment classifier for short English social-media text. The training notebook fine-tunes DeBERTa v3 on Sentiment140 and compares it with a TF-IDF logistic regression baseline. The Gradio demo shows the cleaned text, both class scores, and inference time.
 
+![DeBERTa showing both sentiment scores and the preprocessed text](docs/screenshots/sentiment-workbench.jpg)
+
 ## Run locally
 
 Use Python 3.11 or 3.12 and Git LFS. A regular Git clone with LFS enabled downloads the model and dataset. If you cloned with LFS downloads disabled, fetch the model separately:

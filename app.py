@@ -50,26 +50,50 @@ def predict(text, tokenizer, model):
 def make_demo(tokenizer, model):
     import gradio as gr
 
-    def analyze(text):
-        return predict(text, tokenizer, model)
+    empty = '<div class="score-body"><p>Analyze text to see both model scores.</p></div>'
 
-    with gr.Blocks(title="DeBERTa Sentiment Analysis") as demo:
+    def analyze(text):
+        scores, cleaned, detail = predict(text, tokenizer, model)
+        if not scores:
+            return f'<div class="score-body"><p>{html.escape(detail)}</p></div>', cleaned, ""
+        top = max(scores, key=scores.get)
+        rows = "".join(
+            f'<div class="score-row"><span>{label}</span>'
+            f'<meter min="0" max="1" value="{score}" aria-label="{label} score"></meter>'
+            f'<span class="score-count">{score:.1%}</span></div>'
+            for label, score in scores.items()
+        )
+        result = (
+            f'<div class="score-body" role="status"><div class="score-head">'
+            f'<span class="score-result">{top}</span><span>{scores[top]:.1%}</span></div>{rows}</div>'
+        )
+        return result, cleaned, detail
+
+    css = Path(__file__).with_name("interface.css").read_text(encoding="utf-8")
+    with gr.Blocks(title="DeBERTa Sentiment Analysis", css=css,
+                   theme=gr.themes.Base(primary_hue="orange")) as demo:
         gr.Markdown(
             "# DeBERTa Sentiment Analysis\n"
-            "Explore the positive and negative model scores for short English text."
+            "Compare how a fine-tuned model scores short English text.",
+            elem_id="sentiment-intro",
         )
-        input_text = gr.Textbox(label="Text", lines=3, max_length=2000)
-        button = gr.Button("Analyze sentiment", variant="primary")
-        scores = gr.Label(label="Model scores", num_top_classes=2)
-        cleaned = gr.Textbox(label="Preprocessed text", interactive=False)
-        detail = gr.Textbox(label="Inference", interactive=False)
+        with gr.Row(equal_height=False):
+            with gr.Column(elem_id="input-panel"):
+                input_text = gr.Textbox(label="Text to analyze", lines=5, max_length=2000,
+                                        placeholder="Paste a comment or try an example below.")
+                button = gr.Button("Analyze sentiment", variant="primary")
+                gr.Examples(
+                    [["I loved this, thanks so much! 😊"], ["That was a waste of time."], ["The train is here."]],
+                    inputs=input_text,
+                )
+            with gr.Column(elem_id="result-panel"):
+                gr.Markdown("## Model scores")
+                scores = gr.HTML(value=empty)
+                cleaned = gr.Textbox(label="Preprocessed text", interactive=False)
+                detail = gr.Textbox(label="Inference", interactive=False)
         outputs = [scores, cleaned, detail]
         button.click(analyze, input_text, outputs)
         input_text.submit(analyze, input_text, outputs)
-        gr.Examples(
-            [["I loved this, thanks so much! 😊"], ["That was a waste of time."], ["The train is here."]],
-            inputs=input_text,
-        )
     return demo
 
 
