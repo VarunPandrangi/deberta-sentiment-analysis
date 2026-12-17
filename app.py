@@ -50,7 +50,11 @@ def predict(text, tokenizer, model):
 def make_demo(tokenizer, model):
     import gradio as gr
 
-    empty = '<div class="score-body"><p>Analyze text to see both model scores.</p></div>'
+    empty = (
+        '<div class="score-body"><p>Run the model to compare both class scores.</p>'
+        '<div class="score-preview" aria-hidden="true"><span>Negative</span><span></span>'
+        '<span>Positive</span><span></span></div></div>'
+    )
 
     def analyze(text):
         scores, cleaned, detail = predict(text, tokenizer, model)
@@ -86,20 +90,43 @@ def make_demo(tokenizer, model):
                 '</div></div>',
                 elem_id="token-viz",
             )
-        with gr.Row(equal_height=False):
-            with gr.Column(elem_id="input-panel"):
-                input_text = gr.Textbox(label="Text to analyze", lines=5, max_length=2000,
-                                        placeholder="Paste a comment or try an example below.")
-                button = gr.Button("Analyze sentiment", variant="primary")
-                gr.Examples(
-                    [["I loved this, thanks so much! 😊"], ["That was a waste of time."], ["The train is here."]],
-                    inputs=input_text,
-                )
-            with gr.Column(elem_id="result-panel"):
-                gr.Markdown("## Model scores")
-                scores = gr.HTML(value=empty)
-                cleaned = gr.Textbox(label="Preprocessed text", interactive=False)
-                detail = gr.Textbox(label="Inference", interactive=False)
+        with gr.Tab("Score text"):
+            with gr.Row(equal_height=False):
+                with gr.Column(elem_id="input-panel"):
+                    input_text = gr.Textbox(label="Text to analyze", lines=5, max_length=2000,
+                                            placeholder="Paste a comment or try an example below.")
+                    button = gr.Button("Analyze sentiment", variant="primary")
+                    gr.Examples(
+                        [["I loved this, thanks so much! 😊"], ["That was a waste of time."], ["The train is here."]],
+                        inputs=input_text,
+                    )
+                with gr.Column(elem_classes=["result-panel"]):
+                    gr.Markdown("## Model scores")
+                    scores = gr.HTML(value=empty)
+                    cleaned = gr.Textbox(label="Preprocessed text", interactive=False)
+                    detail = gr.Textbox(label="Inference", interactive=False)
+        with gr.Tab("Compare two texts"):
+            gr.Markdown("Check how wording changes the model’s scores. Each input is scored independently.")
+            with gr.Row(equal_height=False):
+                first = gr.Textbox(label="Text A", lines=4, max_length=2000)
+                second = gr.Textbox(label="Text B", lines=4, max_length=2000)
+            compare = gr.Button("Compare scores", variant="primary")
+            gr.Examples(
+                [["The handoff was straightforward.", "The handoff took three tries."]],
+                inputs=[first, second],
+            )
+            with gr.Row(equal_height=False):
+                with gr.Column(elem_classes=["result-panel"]):
+                    gr.Markdown("## Text A scores")
+                    first_scores = gr.HTML(value=empty)
+                with gr.Column(elem_classes=["result-panel"]):
+                    gr.Markdown("## Text B scores")
+                    second_scores = gr.HTML(value=empty)
+            compare.click(lambda a, b: (analyze(a)[0], analyze(b)[0]), [first, second], [first_scores, second_scores])
+        gr.Markdown(
+            "Model scores are softmax outputs. The model uses the first 128 tokens and was fine-tuned on short English social posts.",
+            elem_id="model-limits",
+        )
         outputs = [scores, cleaned, detail]
         button.click(analyze, input_text, outputs)
         input_text.submit(analyze, input_text, outputs)
