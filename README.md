@@ -2,7 +2,7 @@
 
 A binary sentiment classifier for short English social-media text. The training notebook fine-tunes DeBERTa v3 on Sentiment140 and compares it with a TF-IDF logistic regression baseline. The Gradio demo shows the cleaned text, both class scores, and inference time.
 
-![DeBERTa showing both sentiment scores and the preprocessed text](docs/screenshots/sentiment-workbench.jpg)
+![DeBERTa comparing positive and negative examples side by side](docs/screenshots/fresh-deberta-compare.jpg)
 
 ## Run locally
 
@@ -15,7 +15,7 @@ python -m pip install -r requirements.txt
 python app.py
 ```
 
-Open `http://127.0.0.1:7860` or score text from a terminal:
+Open `http://127.0.0.1:7860` and use **Compare two texts** to score two snippets independently and review their results side by side. To score text from a terminal, run the following command.
 
 ```bash
 python app.py --text "I loved it!"
