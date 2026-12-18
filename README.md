@@ -2,7 +2,7 @@
 
 A binary sentiment classifier for short English social-media text. The training notebook fine-tunes DeBERTa v3 on Sentiment140 and compares it with a TF-IDF logistic regression baseline. The Gradio demo shows the cleaned text, both class scores, and inference time.
 
-![DeBERTa comparing positive and negative examples side by side](docs/screenshots/fresh-deberta-compare.jpg)
+![DeBERTa Sentiment Analysis showing side-by-side classifier results](docs/screenshots/readme-preview.jpg)
 
 ## Run locally
 
