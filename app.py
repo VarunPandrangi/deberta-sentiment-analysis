@@ -32,19 +32,28 @@ def load_model(model_dir):
     return tokenizer, model
 
 
-def predict(text, tokenizer, model):
+def predict_many(texts, tokenizer, model):
     import torch
 
-    cleaned = clean_text(text)
-    if not cleaned:
-        return {}, cleaned, "Enter some text to analyze."
+    cleaned_texts = [clean_text(text) for text in texts]
+    results = [({}, cleaned, "Enter some text to analyze.") for cleaned in cleaned_texts]
+    valid = [index for index, cleaned in enumerate(cleaned_texts) if cleaned]
+    if not valid:
+        return results
     start = perf_counter()
-    inputs = tokenizer(cleaned, return_tensors="pt", truncation=True, max_length=128)
+    inputs = tokenizer([cleaned_texts[index] for index in valid], return_tensors="pt",
+                       padding=True, truncation=True, max_length=128)
     with torch.inference_mode():
-        negative, positive = model(**inputs).logits.softmax(dim=-1)[0].tolist()
-    return {"Negative": negative, "Positive": positive}, cleaned, (
-        f"{inputs['input_ids'].shape[-1]} tokens · {perf_counter() - start:.3f} s"
-    )
+        probabilities = model(**inputs).logits.softmax(dim=-1).tolist()
+    elapsed = perf_counter() - start
+    for index, (negative, positive), tokens in zip(valid, probabilities, inputs["attention_mask"].sum(dim=1).tolist()):
+        results[index] = ({"Negative": negative, "Positive": positive}, cleaned_texts[index],
+                          f"{tokens} tokens · {elapsed:.3f} s per request")
+    return results
+
+
+def predict(text, tokenizer, model):
+    return predict_many([text], tokenizer, model)[0]
 
 
 def make_demo(tokenizer, model):
@@ -56,8 +65,7 @@ def make_demo(tokenizer, model):
         '<span>Positive</span><span></span></div></div>'
     )
 
-    def analyze(text):
-        scores, cleaned, detail = predict(text, tokenizer, model)
+    def render_result(scores, cleaned, detail):
         if not scores:
             return f'<div class="score-body"><p>{html.escape(detail)}</p></div>', cleaned, ""
         top = max(scores, key=scores.get)
@@ -72,6 +80,12 @@ def make_demo(tokenizer, model):
             f'<span class="score-result">{top}</span><span>{scores[top]:.1%}</span></div>{rows}</div>'
         )
         return result, cleaned, detail
+
+    def analyze(text):
+        return render_result(*predict(text, tokenizer, model))
+
+    def compare_texts(a, b):
+        return tuple(render_result(*result)[0] for result in predict_many([a, b], tokenizer, model))
 
     css = Path(__file__).with_name("interface.css").read_text(encoding="utf-8")
     with gr.Blocks(title="DeBERTa Sentiment Analysis", css=css,
@@ -122,7 +136,7 @@ def make_demo(tokenizer, model):
                 with gr.Column(elem_classes=["result-panel"]):
                     gr.Markdown("## Text B scores")
                     second_scores = gr.HTML(value=empty)
-            compare.click(lambda a, b: (analyze(a)[0], analyze(b)[0]), [first, second], [first_scores, second_scores])
+            compare.click(compare_texts, [first, second], [first_scores, second_scores])
         gr.Markdown(
             "Model scores are softmax outputs. The model uses the first 128 tokens and was fine-tuned on short English social posts.",
             elem_id="model-limits",

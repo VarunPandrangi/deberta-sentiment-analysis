@@ -1,6 +1,6 @@
 # DeBERTa Sentiment Analysis
 
-[Workflow overview](#workflow-overview) · [Quick check](#quick-check) · [Screens and results](#screens-and-results)
+[Workflow overview](#workflow-overview) · [Quick check](#quick-check)
 
 A binary sentiment classifier for short English social-media text. The training notebook fine-tunes DeBERTa v3 on Sentiment140 and compares it with a TF-IDF logistic regression baseline. The Gradio demo shows the cleaned text, both class scores, and inference time.
 
@@ -25,6 +25,8 @@ python app.py --text "I loved it!"
 
 If you have the fine-tuned export elsewhere, pass `--model-dir PATH`. The directory must contain the model weights and tokenizer files. The [training notebook](nlp-kaggle1.ipynb) records the Kaggle workflow and exports the model. To reproduce training with Kaggle, attach Sentiment140 or adjust the notebook's input CSV path. The [Git LFS dataset](data/training.1600000.processed.noemoticon.csv) is also available in this repository.
 
+![Review the cleaned text and scores for one input.](docs/screenshots/sentiment-workbench.jpg)
+
 ## Recorded evaluation
 
 | Metric | DeBERTa v3 | TF-IDF baseline |
@@ -35,7 +37,7 @@ If you have the fine-tuned export elsewhere, pass `--model-dir PATH`. The direct
 
 Values come from the [saved evaluation](output/final_metrics.json). Model scores are softmax outputs. The labels are positive and negative, so neutral, mixed, sarcastic, and out-of-domain inputs can be ambiguous.
 
-![Confusion matrix from the saved evaluation](output/confusion_matrix.png)
+![Compare actual and predicted classes in the saved evaluation.](output/confusion_matrix.png)
 
 ## How a prediction is made
 
@@ -48,6 +50,8 @@ flowchart LR
 ```
 
 The demo illustrates how a support or feedback team could use a sentiment score to prioritize review. It shows the cleaned input beside the scores so the reader can see what reached the model.
+
+The comparison submits both valid inputs in one model call. The tokenizer pads shorter inputs. The attention mask excludes the padding from the token count. Empty input does not prevent scoring the other text.
 
 ## Workflow overview
 
@@ -69,7 +73,3 @@ The demo illustrates how a support or feedback team could use a sentiment score 
 **Expected result.** The results show a predicted class and two class scores for each input.
 
 **If the check fails.** If the model cannot load, run Git LFS pull for the weights. Check the model directory before you restart the app.
-
-## Screens and results
-
-![Single-text scoring and cleaned input](docs/screenshots/sentiment-workbench.jpg)
