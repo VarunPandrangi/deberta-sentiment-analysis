@@ -1,5 +1,7 @@
 # DeBERTa Sentiment Analysis
 
+[Workflow overview](#workflow-overview) · [Quick check](#quick-check) · [Screens and results](#screens-and-results)
+
 A binary sentiment classifier for short English social-media text. The training notebook fine-tunes DeBERTa v3 on Sentiment140 and compares it with a TF-IDF logistic regression baseline. The Gradio demo shows the cleaned text, both class scores, and inference time.
 
 ![DeBERTa Sentiment Analysis showing side-by-side classifier results](docs/screenshots/readme-preview.jpg)
@@ -46,3 +48,28 @@ flowchart LR
 ```
 
 The demo illustrates how a support or feedback team could use a sentiment score to prioritize review. It shows the cleaned input beside the scores so the reader can see what reached the model.
+
+## Workflow overview
+
+![Sentiment scoring workflow](docs/workflow.svg)
+
+1. Enter English text.
+2. Clean the text.
+3. Run DeBERTa.
+4. Read both scores.
+
+## Quick check
+
+1. Open Compare two texts.
+2. Enter a positive example.
+3. Enter a negative example.
+4. Select Compare scores.
+5. Review the predicted class and both scores for each input.
+
+**Expected result.** The results show a predicted class and two class scores for each input.
+
+**If the check fails.** If the model cannot load, run Git LFS pull for the weights. Check the model directory before you restart the app.
+
+## Screens and results
+
+![Single-text scoring and cleaned input](docs/screenshots/sentiment-workbench.jpg)
