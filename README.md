@@ -51,7 +51,7 @@ flowchart LR
 
 The demo illustrates how a support or feedback team could use a sentiment score to prioritize review. It shows the cleaned input beside the scores so the reader can see what reached the model.
 
-The comparison submits both valid inputs in one model call. The tokenizer pads shorter inputs. The attention mask excludes the padding from the token count. Empty input does not prevent scoring the other text.
+The app splits longer texts into non-overlapping segments of up to 128 tokens including special tokens. Each model call processes up to eight segments. The result averages the class scores by the number of text tokens in each segment. Padding and special tokens have zero weight. **Segments disagree** means the highest-scoring class differs across segments. Review the source text before you act on a mixed result. This aggregation is a heuristic for a model trained on short posts. The app checks each input separately and accepts up to 2,000 characters.
 
 ## Workflow overview
 

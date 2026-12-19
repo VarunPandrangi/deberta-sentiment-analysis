@@ -26,6 +26,8 @@ def load_model(model_dir):
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
+    if not tokenizer.is_fast:
+        raise ValueError("The model export must support a fast tokenizer for long-text scoring.")
     model = AutoModelForSequenceClassification.from_pretrained(model_dir, local_files_only=True).eval()
     if model.config.num_labels != 2:
         raise ValueError("The sentiment classifier needs two labels (0 = negative, 1 = positive).")
@@ -35,20 +37,47 @@ def load_model(model_dir):
 def predict_many(texts, tokenizer, model):
     import torch
 
-    cleaned_texts = [clean_text(text) for text in texts]
+    cleaned_texts = [clean_text(text or "") for text in texts]
     results = [({}, cleaned, "Enter some text to analyze.") for cleaned in cleaned_texts]
-    valid = [index for index, cleaned in enumerate(cleaned_texts) if cleaned]
+    valid = []
+    for index, cleaned in enumerate(cleaned_texts):
+        if len(texts[index] or "") > 2000:
+            results[index] = ({}, cleaned, "Limit each input to 2,000 characters.")
+        elif cleaned:
+            valid.append(index)
     if not valid:
         return results
     start = perf_counter()
-    inputs = tokenizer([cleaned_texts[index] for index in valid], return_tensors="pt",
-                       padding=True, truncation=True, max_length=128)
+    texts_to_score = [cleaned_texts[index] for index in valid]
+    # Keep the mapping so overflow from A cannot affect B in comparison mode.
+    encoded = tokenizer(texts_to_score, return_tensors="pt", padding=True,
+                        truncation=True, max_length=128, return_overflowing_tokens=True)
+    owners = encoded.pop("overflow_to_sample_mapping").tolist()
+    counts = encoded["attention_mask"].sum(dim=1).tolist()
+    special = tokenizer.num_special_tokens_to_add(pair=False)
+    segments = [[] for _ in valid]
     with torch.inference_mode():
-        probabilities = model(**inputs).logits.softmax(dim=-1).tolist()
+        for offset in range(0, len(owners), 8):
+            inputs = {key: tensor[offset:offset + 8] for key, tensor in encoded.items()}
+            probabilities = model(**inputs).logits.softmax(dim=-1).tolist()
+            for pos, scores in enumerate(probabilities, offset):
+                segments[owners[pos]].append((counts[pos] - special, scores))
+
     elapsed = perf_counter() - start
-    for index, (negative, positive), tokens in zip(valid, probabilities, inputs["attention_mask"].sum(dim=1).tolist()):
-        results[index] = ({"Negative": negative, "Positive": positive}, cleaned_texts[index],
-                          f"{tokens} tokens · {elapsed:.3f} s per request")
+    for index, parts in zip(valid, segments):
+        total = sum(count for count, _ in parts)
+        if not total:
+            continue
+        scores = {
+            label: sum(n * values[column] for n, values in parts) / total
+            for column, label in enumerate(("Negative", "Positive"))
+        }
+        usage = f"{total} text tokens"
+        if len(parts) > 1:
+            usage += f" · {len(parts)} segments"
+            if len({values[1] > values[0] for _, values in parts}) > 1:
+                usage += " · Segments disagree"
+        results[index] = (scores, cleaned_texts[index], f"{usage} · {elapsed:.3f} s per batch")
     return results
 
 
@@ -77,7 +106,8 @@ def make_demo(tokenizer, model):
         )
         result = (
             f'<div class="score-body" role="status"><div class="score-head">'
-            f'<span class="score-result">{top}</span><span>{scores[top]:.1%}</span></div>{rows}</div>'
+            f'<span class="score-result">{top}</span><span>{scores[top]:.1%}</span></div>{rows}'
+            f'<p>{html.escape(detail)}</p></div>'
         )
         return result, cleaned, detail
 
@@ -138,7 +168,7 @@ def make_demo(tokenizer, model):
                     second_scores = gr.HTML(value=empty)
             compare.click(compare_texts, [first, second], [first_scores, second_scores])
         gr.Markdown(
-            "Model scores are softmax outputs. The model uses the first 128 tokens and was fine-tuned on short English social posts.",
+            "The model learned from short English posts. Longer texts use a weighted average across 128-token segments. Review mixed results with care.",
             elem_id="model-limits",
         )
         outputs = [scores, cleaned, detail]
