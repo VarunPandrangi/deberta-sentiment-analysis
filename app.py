@@ -26,6 +26,7 @@ def load_model(model_dir):
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
+    tokenizer.padding_side = "right"
     if not tokenizer.is_fast:
         raise ValueError("The model export must support a fast tokenizer for long-text scoring.")
     model = AutoModelForSequenceClassification.from_pretrained(model_dir, local_files_only=True).eval()
@@ -34,10 +35,28 @@ def load_model(model_dir):
     return tokenizer, model
 
 
+WINDOW_SIZE = 128
+OVERLAP = 24
+
+
+def window_weights(owners, lengths, overlap=OVERLAP):
+    """Split credit for shared context equally between adjacent windows."""
+    if len(owners) != len(lengths):
+        raise ValueError("Each segment needs one owner and length.")
+    weights = list(lengths)
+    for pos in range(1, len(owners)):
+        if owners[pos - 1] == owners[pos]:
+            if min(lengths[pos - 1], lengths[pos]) <= overlap:
+                raise ValueError("A repeated segment must add new tokens.")
+            weights[pos - 1] -= overlap // 2
+            weights[pos] -= overlap - overlap // 2
+    return weights
+
+
 def predict_many(texts, tokenizer, model):
     import torch
 
-    cleaned_texts = [clean_text(text or "") for text in texts]
+    cleaned_texts = [clean_text(text or "") if len(text or "") <= 2000 else "" for text in texts]
     results = [({}, cleaned, "Enter some text to analyze.") for cleaned in cleaned_texts]
     valid = []
     for index, cleaned in enumerate(cleaned_texts):
@@ -51,17 +70,20 @@ def predict_many(texts, tokenizer, model):
     texts_to_score = [cleaned_texts[index] for index in valid]
     # Keep the mapping so overflow from A cannot affect B in comparison mode.
     encoded = tokenizer(texts_to_score, return_tensors="pt", padding=True,
-                        truncation=True, max_length=128, return_overflowing_tokens=True)
+                        truncation=True, max_length=WINDOW_SIZE, stride=OVERLAP,
+                        return_overflowing_tokens=True)
     owners = encoded.pop("overflow_to_sample_mapping").tolist()
     counts = encoded["attention_mask"].sum(dim=1).tolist()
     special = tokenizer.num_special_tokens_to_add(pair=False)
+    weights = window_weights(owners, [count - special for count in counts])
     segments = [[] for _ in valid]
     with torch.inference_mode():
         for offset in range(0, len(owners), 8):
-            inputs = {key: tensor[offset:offset + 8] for key, tensor in encoded.items()}
+            width = max(counts[offset:offset + 8])
+            inputs = {key: tensor[offset:offset + 8, :width] for key, tensor in encoded.items()}
             probabilities = model(**inputs).logits.softmax(dim=-1).tolist()
             for pos, scores in enumerate(probabilities, offset):
-                segments[owners[pos]].append((counts[pos] - special, scores))
+                segments[owners[pos]].append((weights[pos], scores))
 
     elapsed = perf_counter() - start
     for index, parts in zip(valid, segments):
@@ -168,7 +190,7 @@ def make_demo(tokenizer, model):
                     second_scores = gr.HTML(value=empty)
             compare.click(compare_texts, [first, second], [first_scores, second_scores])
         gr.Markdown(
-            "The model learned from short English posts. Longer texts use a weighted average across 128-token segments. Review mixed results with care.",
+            "The model learned from short English posts. Longer texts share 24 tokens of context between segments. Each token counts once. Review mixed results with care.",
             elem_id="model-limits",
         )
         outputs = [scores, cleaned, detail]

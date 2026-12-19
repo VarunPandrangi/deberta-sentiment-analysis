@@ -51,7 +51,7 @@ flowchart LR
 
 The demo illustrates how a support or feedback team could use a sentiment score to prioritize review. It shows the cleaned input beside the scores so the reader can see what reached the model.
 
-The app splits longer texts into non-overlapping segments of up to 128 tokens including special tokens. Each model call processes up to eight segments. The result averages the class scores by the number of text tokens in each segment. Padding and special tokens have zero weight. **Segments disagree** means the highest-scoring class differs across segments. Review the source text before you act on a mixed result. This aggregation is a heuristic for a model trained on short posts. The app checks each input separately and accepts up to 2,000 characters.
+The app splits longer texts into windows of up to 128 tokens, including special tokens. Adjacent windows share 24 text tokens. This gives the model context when a phrase crosses the boundary. For each shared span, the app assigns 12 tokens of weight to each window. The total weight equals the original token count, even across batches. Each call scores at most eight windows. Padding and special tokens have zero weight. Run `python -m unittest test_long_text` to verify token counts and compare a short input with direct model output. These checks do not measure a change in accuracy on long reviews. **Segments disagree** means the highest-scoring class differs across segments. Review the source text before you act on a mixed result. This aggregation is a heuristic for a model trained on short posts. The app checks each input separately and accepts up to 2,000 characters.
 
 ## Workflow overview
 
